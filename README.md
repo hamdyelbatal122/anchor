@@ -2,7 +2,7 @@
 
 Offline support and background request syncing for Laravel applications.
 
-Mooring registers a Service Worker and a lightweight client script automatically after installation. Visited pages and static assets are cached for offline access, offline form submissions and `fetch` mutations are queued in IndexedDB, and queued requests are replayed in order once connectivity returns.
+Mooring registers a Service Worker and a lightweight client script automatically after installation. Visited pages and static assets are cached for offline access, offline form submissions and `fetch` / `XMLHttpRequest` mutations are queued in IndexedDB, and queued requests are replayed in order once connectivity returns.
 
 ## Requirements
 
@@ -53,6 +53,7 @@ See `config/mooring.php` for all available options:
 | `sync.intercept_fetch` | `true` | Intercept offline `fetch()` mutations. |
 | `sync.intercept_xhr` | `true` | Intercept offline `XMLHttpRequest` mutations (Axios, Inertia, jQuery). |
 | `sync_middleware` | `['web', 'auth']` | Middleware applied to `/_mooring/sync/pull` and `/_mooring/sync/push`. |
+| `conflict_resolver` | `FieldLastWriteWinsResolver::class` | Conflict resolution strategy implementing `ConflictResolver`. |
 | `models` | `[]` | Eloquent model classes registered for local-first sync. |
 | `widget.enabled` | `true` | Render the floating status widget. |
 | `widget.position` | `bottom-right` | `bottom-right`, `bottom-left`, `top-right`, or `top-left`. |
@@ -118,6 +119,16 @@ await window.Mooring.table('invoices').create({
     customer_id: customer.id,
     total: 500,
 });
+```
+
+## Facade & Extending
+
+You can register syncable models programmatically or bind custom implementations of `Hamzi\Mooring\Contracts\ConflictResolver` and `Hamzi\Mooring\Contracts\IdempotencyStore`:
+
+```php
+use Hamzi\Mooring\Facades\Mooring;
+
+Mooring::registerModel(App\Models\Customer::class);
 ```
 
 ## Testing
