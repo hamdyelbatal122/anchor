@@ -1,0 +1,15 @@
+env:
+  - CACHE_STORE=file
+  - SESSION_DRIVER=file
+
+providers:
+  - Hamzi\Anchor\AnchorServiceProvider
+
+workbench:
+  start: '/'
+  install: false
+  discovers:
+    web: true
+    api: false
+    commands: false
+    views: true
