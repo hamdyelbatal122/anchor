@@ -1,13 +1,19 @@
 # Mooring
 
-Offline support and background request syncing for Laravel applications.
+[![Tests](https://github.com/hamdyelbatal122/mooring/actions/workflows/tests.yml/badge.svg)](https://github.com/hamdyelbatal122/mooring/actions/workflows/tests.yml)
+[![Latest Version on Packagist](https://img.shields.io/packagist/v/hamzi/mooring.svg)](https://packagist.org/packages/hamzi/mooring)
+[![PHP Version](https://img.shields.io/packagist/php-v/hamzi/mooring.svg)](https://packagist.org/packages/hamzi/mooring)
+[![License](https://img.shields.io/packagist/l/hamzi/mooring.svg)](LICENSE)
 
-Mooring registers a Service Worker and a lightweight client script automatically after installation. Visited pages and static assets are cached for offline access, offline form submissions and `fetch` / `XMLHttpRequest` mutations are queued in IndexedDB, and queued requests are replayed in order once connectivity returns.
+Offline mode, background request syncing, and optional local-first model synchronization for Laravel applications.
+
+Install the package and your application continues working when connectivity drops: visited pages and assets load from cache, offline mutations from forms, `fetch()`, and `XMLHttpRequest` (Axios, Inertia, jQuery) are queued in IndexedDB, and everything replays automatically in order once the connection returns with fresh CSRF tokens and idempotency protection.
 
 ## Requirements
 
 - PHP 8.2+
 - Laravel 10, 11, 12, or 13
+- HTTPS in production (browsers restrict Service Workers to `https://` and `localhost`)
 
 ## Installation
 
@@ -15,72 +21,58 @@ Mooring registers a Service Worker and a lightweight client script automatically
 composer require hamzi/mooring
 ```
 
-Laravel auto-discovers `MooringServiceProvider`, registers the `/_mooring/*` routes, and attaches the required middleware to the `web` and `api` groups. No code changes are required in your controllers, models, or views.
+Laravel auto-discovers `MooringServiceProvider` and the `Mooring` facade. No controller, model, or view changes are needed to enable offline mode.
 
-To publish the configuration file (and optionally the customizable offline page view):
+If your application uses cached routes or configuration, clear them after installation:
+
+```bash
+php artisan optimize:clear
+```
+
+To publish the configuration file (and optionally the customizable offline fallback view):
 
 ```bash
 php artisan mooring:install
 php artisan mooring:install --views
 ```
 
-## Behavior
+## How It Works
 
-- **Page & asset caching:** The Service Worker (`/_mooring/sw.js`) uses a network-first strategy for HTML pages and JSON `GET` requests, and stale-while-revalidate for static assets.
-- **Custom offline page:** Uncached pages fall back to `/_mooring/offline` (customizable by publishing `resources/views/vendor/mooring/offline.blade.php` or setting `offline_page` in `config/mooring.php` to any route in your app).
-- **Offline queue:** When offline, `POST`, `PUT`, `PATCH`, and `DELETE` requests from `fetch()`, `XMLHttpRequest` (Axios, Inertia.js, jQuery), and standard HTML `<form>` submissions (including `_method` spoofing and file inputs) are stored in IndexedDB.
-- **CSRF refresh:** Before replaying queued requests, the client hits `/_mooring/ping` to fetch a fresh CSRF token and updates both `X-CSRF-TOKEN` headers and `_token` fields.
-- **Idempotency:** Each queued request is sent with an `X-Mooring-Idempotency-Key` header. `HandleOfflineIdempotency` caches non-5xx responses by key to prevent duplicate writes during unstable connections.
-- **Status widget:** A Shadow DOM floating indicator displays offline/syncing state and lets users retry or discard failed requests.
+### 1. Offline Caching (Service Worker)
 
-## Configuration
+Mooring serves a root-scoped Service Worker at `/_mooring/sw.js` (`Service-Worker-Allowed: /`):
 
-See `config/mooring.php` for all available options:
+- **Pages & JSON `GET` requests:** Network-first with cache fallback and automatic eviction (`max_cached_pages`).
+- **Static assets (CSS, JS, images, fonts):** Stale-while-revalidate with automatic eviction (`max_cached_assets`).
+- **Uncached offline pages:** Serves `/_mooring/offline` (customizable via `resources/views/vendor/mooring/offline.blade.php` or the `offline_page` config key).
 
-| Key | Default | Description |
-| --- | --- | --- |
-| `enabled` | `true` | Toggle Mooring on or off (`MOORING_ENABLED`). |
-| `prefix` | `_mooring` | Route prefix for `sw.js`, `client.js`, and `ping`. |
-| `cache_version` | `v1` | Cache namespace version (`MOORING_CACHE_VERSION`). |
-| `max_cached_pages` | `100` | Maximum cached pages before oldest entries are evicted. |
-| `max_cached_assets` | `150` | Maximum cached static assets before oldest entries are evicted. |
-| `offline_page` | `null` | Custom URL for the offline fallback page (defaults to `/_mooring/offline`). |
-| `precache` | `['/']` | URLs cached when the Service Worker installs. |
-| `exclude` | `['_mooring/*', 'horizon/*', ...]` | Wildcard paths excluded from caching and interception. |
-| `idempotency.enabled` | `true` | Enable idempotency middleware. |
-| `idempotency.ttl` | `86400` | Cache TTL in seconds for idempotency responses. |
-| `sync.intercept_forms` | `true` | Intercept offline HTML form submissions. |
-| `sync.intercept_fetch` | `true` | Intercept offline `fetch()` mutations. |
-| `sync.intercept_xhr` | `true` | Intercept offline `XMLHttpRequest` mutations (Axios, Inertia, jQuery). |
-| `sync_middleware` | `['web', 'auth']` | Middleware applied to `/_mooring/sync/pull` and `/_mooring/sync/push`. |
-| `conflict_resolver` | `FieldLastWriteWinsResolver::class` | Conflict resolution strategy implementing `ConflictResolver`. |
-| `models` | `[]` | Eloquent model classes registered for local-first sync. |
-| `widget.enabled` | `true` | Render the floating status widget. |
-| `widget.position` | `bottom-right` | `bottom-right`, `bottom-left`, `top-right`, or `top-left`. |
+### 2. Offline Mutation Queue & Auto-Sync
 
-## JavaScript API
+When offline, mutating requests (`POST`, `PUT`, `PATCH`, `DELETE`) are captured and persisted in IndexedDB:
 
-```js
-await window.Mooring.sync();
+- Supports native HTML `<form>` submissions (including Laravel `_method` spoofing and file uploads), `fetch()`, and `XMLHttpRequest` (Axios, Inertia.js, jQuery).
+- Returns a `202 Accepted` JSON response (`X-Mooring-Queued: true`) to `fetch()` / XHR callers so frontend code does not crash.
+- Refreshes the CSRF token via `/_mooring/ping` right before replaying queued requests, updating both `X-CSRF-TOKEN` headers and `_token` fields.
+- Sends a unique `X-Mooring-Idempotency-Key` header per queued request. `HandleOfflineIdempotency` uses atomic cache locks to prevent duplicate writes during unstable reconnections.
+- Renders a Shadow DOM floating status indicator and Sync Center where users can retry or discard failed requests.
 
-const items = await window.Mooring.getQueue();
+### Form Attributes
 
-window.Mooring.isOnline();
-
-window.Mooring.on('queued', (item) => console.log(item));
-window.Mooring.on('synced', ({ item, status }) => console.log(item, status));
-window.Mooring.on('failed', ({ item, error }) => console.error(item, error));
-```
-
-To opt a specific form out of offline interception:
+Exclude a specific form from offline interception:
 
 ```html
 <form method="POST" action="/payments" data-mooring-ignore>
 ```
 
+Set a custom label shown in the Sync Center:
+
+```html
+<form method="POST" action="/invoices" data-mooring-label="Save Invoice">
+```
+
 ## Local-First Model Sync (Optional)
 
-For models that require instant offline queries, search, and relational creation offline, add the `MooringSync` trait and register the model in `config/mooring.php`:
+For models that need instant `0ms` offline queries, filtering, and relational creation offline (for example, creating a customer and an invoice for that customer while offline), add the `MooringSync` trait and register the model in `config/mooring.php`:
 
 ```php
 use Hamzi\Mooring\Sync\MooringSync;
@@ -97,10 +89,23 @@ class Customer extends Model
     {
         return $query->where('team_id', $user?->team_id);
     }
+
+    public function mooringSyncRules(): array
+    {
+        return [
+            'name' => ['required', 'string', 'max:120'],
+        ];
+    }
 }
 ```
 
-Run `php artisan migrate` to create the `mooring_changes` changelog table, then query and mutate locally in the browser with automatic push/pull delta syncing and field-level conflict resolution:
+Register the model in `config/mooring.php` (or via `Mooring::registerModel(Customer::class)`) and run migrations to create the `mooring_changes` changelog table:
+
+```bash
+php artisan migrate
+```
+
+Query and mutate locally in the browser with automatic push/pull delta syncing and field-level conflict resolution:
 
 ```js
 await window.Mooring.syncData();
@@ -121,9 +126,61 @@ await window.Mooring.table('invoices').create({
 });
 ```
 
-## Facade & Extending
+## Configuration
 
-You can register syncable models programmatically or bind custom implementations of `Hamzi\Mooring\Contracts\ConflictResolver` and `Hamzi\Mooring\Contracts\IdempotencyStore`:
+Publish `config/mooring.php` with `php artisan mooring:install` to customize any option:
+
+| Key | Default | Description |
+| --- | --- | --- |
+| `enabled` | `true` | Toggle Mooring globally (`MOORING_ENABLED`). |
+| `prefix` | `_mooring` | Route prefix for internal endpoints (`sw.js`, `client.js`, `ping`, `offline`, `sync/*`). |
+| `cache_version` | `v1` | Cache version string (`MOORING_CACHE_VERSION`). Bump to invalidate old caches. |
+| `max_cached_pages` | `100` | Maximum cached pages before oldest entries are evicted. |
+| `max_cached_assets` | `150` | Maximum cached static assets before oldest entries are evicted. |
+| `offline_page` | `null` | Custom URL for the offline fallback page (defaults to `/_mooring/offline`). |
+| `precache` | `['/']` | URLs cached proactively when the Service Worker installs. |
+| `exclude` | `['_mooring/*', 'horizon/*', ...]` | Wildcard paths excluded from caching, injection, and interception. |
+| `idempotency.enabled` | `true` | Enable idempotency middleware. |
+| `idempotency.ttl` | `86400` | Cache TTL in seconds for stored idempotency responses. |
+| `idempotency.cache_store` | `null` | Specific Laravel cache store for idempotency (`MOORING_CACHE_STORE`). Falls back to `file` on failure. |
+| `idempotency.header` | `X-Mooring-Idempotency-Key` | Header name used for idempotency keys. |
+| `sync.intercept_forms` | `true` | Intercept offline native HTML `<form>` submissions. |
+| `sync.intercept_fetch` | `true` | Intercept offline `fetch()` mutations. |
+| `sync.intercept_xhr` | `true` | Intercept offline `XMLHttpRequest` mutations (Axios, Inertia, jQuery). |
+| `sync.max_retries` | `5` | Maximum retries for `5xx` server errors before marking an item failed. |
+| `sync.ping_interval_ms` | `15000` | Interval in milliseconds for background sync checks while online. |
+| `sync.clear_on_logout` | `true` | Clear local IndexedDB queue and caches on `/logout` form submission. |
+| `sync_middleware` | `['web', 'auth']` | Middleware stack applied to `/_mooring/sync/pull` and `/_mooring/sync/push`. |
+| `conflict_resolver` | `FieldLastWriteWinsResolver::class` | Strategy class implementing `Hamzi\Mooring\Contracts\ConflictResolver`. |
+| `models` | `[]` | Eloquent models registered for local-first sync. |
+| `widget.enabled` | `true` | Render the floating status pill and Sync Center. |
+| `widget.position` | `bottom-right` | `bottom-right`, `bottom-left`, `top-right`, or `top-left`. |
+| `widget.theme` | `auto` | `auto`, `light`, or `dark`. |
+| `widget.show_when_online` | `false` | Show the pill even when online with an empty queue. |
+| `widget.dir` | `auto` | `auto`, `ltr`, or `rtl`. |
+
+## JavaScript API
+
+```js
+window.Mooring.isOnline();
+await window.Mooring.sync();
+await window.Mooring.syncData();
+await window.Mooring.getQueue();
+await window.Mooring.clearQueue();
+await window.Mooring.clearCache();
+
+// Events: queued, synced, failed, local-write, data-synced, data-rejected
+const unsubscribe = window.Mooring.on('synced', ({ item, status }) => {
+    console.log(item.label, status);
+});
+```
+
+## Extending
+
+Mooring binds its core abstractions in the Laravel container so you can swap them cleanly:
+
+- `Hamzi\Mooring\Contracts\ConflictResolver` (default: `FieldLastWriteWinsResolver`)
+- `Hamzi\Mooring\Contracts\IdempotencyStore` (default: `CacheIdempotencyStore`)
 
 ```php
 use Hamzi\Mooring\Facades\Mooring;

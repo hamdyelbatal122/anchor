@@ -103,7 +103,7 @@
         (listeners[eventName] || []).forEach((fn) => {
             try {
                 fn(detail);
-            } catch (_) {}
+            } catch (_) { }
         });
         window.dispatchEvent(new CustomEvent(`mooring:${eventName}`, { detail }));
     }
@@ -609,7 +609,7 @@
                         parsed._token = freshCsrfToken;
                         return JSON.stringify(parsed);
                     }
-                } catch (_) {}
+                } catch (_) { }
             }
             return item.body;
         }
@@ -753,7 +753,7 @@
                     try {
                         const json = await res.clone().json();
                         if (json && json.message) errMsg = json.message;
-                    } catch (_) {}
+                    } catch (_) { }
                     item.status = 'failed';
                     item.lastError = errMsg;
                     await dbPut(item);
@@ -879,7 +879,7 @@
                 });
                 xhr.getResponseHeader = (name) => headerMap[String(name || '').toLowerCase()] || null;
                 xhr.getAllResponseHeaders = () => rawHeaders;
-            } catch (_) {}
+            } catch (_) { }
 
             ['readystatechange', 'load', 'loadend'].forEach((type) => {
                 const evt = new ProgressEvent(type);
@@ -887,7 +887,7 @@
                 if (typeof handler === 'function') {
                     try {
                         handler.call(xhr, evt);
-                    } catch (_) {}
+                    } catch (_) { }
                 }
                 xhr.dispatchEvent(evt);
             });
@@ -1012,6 +1012,44 @@
         }[pos] || 'bottom: 18px; right: 18px; align-items: flex-end;';
 
         const dir = config.widget.dir === 'auto' ? (document.documentElement.dir || 'ltr') : config.widget.dir;
+        const themeMode = config.widget.theme || 'auto';
+        const isLight =
+            themeMode === 'light' ||
+            (themeMode === 'auto' && window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches);
+
+        const colors = isLight
+            ? {
+                  bg: 'rgba(255,255,255,0.95)',
+                  panelBg: '#ffffff',
+                  itemBg: '#f1f5f9',
+                  border: '#cbd5e1',
+                  headBorder: '#e2e8f0',
+                  text: '#0f172a',
+                  muted: '#475569',
+                  btnBg: '#e2e8f0',
+                  btnHover: '#cbd5e1',
+                  btnText: '#0f172a',
+                  err: '#dc2626',
+                  dangerBg: 'rgba(220,38,38,0.12)',
+                  dangerHover: 'rgba(220,38,38,0.22)',
+                  dangerText: '#b91c1c',
+              }
+            : {
+                  bg: 'rgba(15,23,42,0.92)',
+                  panelBg: '#0f172a',
+                  itemBg: '#1e293b',
+                  border: '#334155',
+                  headBorder: '#1e293b',
+                  text: '#f8fafc',
+                  muted: '#94a3b8',
+                  btnBg: '#334155',
+                  btnHover: '#475569',
+                  btnText: '#f8fafc',
+                  err: '#f87171',
+                  dangerBg: 'rgba(239,68,68,0.18)',
+                  dangerHover: 'rgba(239,68,68,0.32)',
+                  dangerText: '#fca5a5',
+              };
 
         shadow.innerHTML = `
 <style>
@@ -1032,13 +1070,13 @@
     gap: 8px;
     padding: 8px 14px;
     border-radius: 999px;
-    border: 1px solid rgba(148,163,184,0.28);
-    background: rgba(15,23,42,0.92);
-    color: #f8fafc;
+    border: 1px solid ${colors.border};
+    background: ${colors.bg};
+    color: ${colors.text};
     font-size: 13px;
     font-weight: 600;
     cursor: pointer;
-    box-shadow: 0 10px 28px rgba(0,0,0,0.25);
+    box-shadow: 0 10px 28px rgba(0,0,0,0.22);
     backdrop-filter: blur(10px);
     transition: transform .15s ease, opacity .2s ease;
   }
@@ -1053,11 +1091,11 @@
   .panel {
     width: 320px;
     max-width: calc(100vw - 32px);
-    background: #0f172a;
-    color: #f8fafc;
-    border: 1px solid #334155;
+    background: ${colors.panelBg};
+    color: ${colors.text};
+    border: 1px solid ${colors.border};
     border-radius: 14px;
-    box-shadow: 0 20px 50px rgba(0,0,0,0.4);
+    box-shadow: 0 20px 50px rgba(0,0,0,0.32);
     overflow: hidden;
     display: none;
   }
@@ -1067,12 +1105,12 @@
     align-items: center;
     justify-content: space-between;
     padding: 12px 14px;
-    border-bottom: 1px solid #1e293b;
+    border-bottom: 1px solid ${colors.headBorder};
     font-size: 13px;
     font-weight: 700;
   }
   .panel-body { max-height: 260px; overflow-y: auto; padding: 8px; }
-  .empty { text-align: center; padding: 20px 10px; font-size: 12px; color: #94a3b8; }
+  .empty { text-align: center; padding: 20px 10px; font-size: 12px; color: ${colors.muted}; }
   .item {
     display: flex;
     align-items: center;
@@ -1080,14 +1118,14 @@
     gap: 8px;
     padding: 8px 10px;
     border-radius: 8px;
-    background: #1e293b;
+    background: ${colors.itemBg};
     margin-bottom: 6px;
     font-size: 12px;
   }
   .item-info { min-width: 0; flex: 1; }
   .item-label { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .item-meta { font-size: 11px; color: #94a3b8; margin-top: 2px; }
-  .item-meta.err { color: #f87171; }
+  .item-meta { font-size: 11px; color: ${colors.muted}; margin-top: 2px; }
+  .item-meta.err { color: ${colors.err}; }
   .btn {
     border: 0;
     border-radius: 6px;
@@ -1095,24 +1133,24 @@
     font-size: 11px;
     font-weight: 600;
     cursor: pointer;
-    background: #334155;
-    color: #f8fafc;
+    background: ${colors.btnBg};
+    color: ${colors.btnText};
   }
-  .btn:hover { background: #475569; }
-  .btn.primary { background: #3b82f6; }
+  .btn:hover { background: ${colors.btnHover}; }
+  .btn.primary { background: #3b82f6; color: #ffffff; }
   .btn.primary:hover { background: #2563eb; }
-  .btn.danger { background: rgba(239,68,68,0.18); color: #fca5a5; }
-  .btn.danger:hover { background: rgba(239,68,68,0.32); }
+  .btn.danger { background: ${colors.dangerBg}; color: ${colors.dangerText}; }
+  .btn.danger:hover { background: ${colors.dangerHover}; }
   .actions { display: flex; gap: 4px; flex-shrink: 0; }
   .toast {
-    background: #1e293b;
-    color: #f8fafc;
-    border: 1px solid #334155;
+    background: ${colors.panelBg};
+    color: ${colors.text};
+    border: 1px solid ${colors.border};
     border-radius: 10px;
     padding: 10px 14px;
     font-size: 12px;
     font-weight: 500;
-    box-shadow: 0 12px 30px rgba(0,0,0,0.35);
+    box-shadow: 0 12px 30px rgba(0,0,0,0.28);
     max-width: 300px;
     opacity: 0;
     transform: translateY(6px);
@@ -1154,7 +1192,12 @@
 
         pill.addEventListener('click', () => panel.classList.toggle('open'));
         closeBtn.addEventListener('click', () => panel.classList.remove('open'));
-        syncAllBtn.addEventListener('click', () => syncQueue());
+        syncAllBtn.addEventListener('click', () => {
+            syncQueue();
+            if (config.hasModels) {
+                syncData();
+            }
+        });
 
         ui = { pill, dot, pillText, panel, list, toast, toastTimer: null };
         refreshUI();
@@ -1260,7 +1303,7 @@
 
     function registerServiceWorker() {
         if (!('serviceWorker' in navigator)) return;
-        navigator.serviceWorker.register(config.swUrl, { scope: '/' }).catch(() => {});
+        navigator.serviceWorker.register(config.swUrl, { scope: '/' }).catch(() => { });
     }
 
     function startNetworkWatchers() {
