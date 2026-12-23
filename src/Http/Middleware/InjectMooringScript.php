@@ -21,21 +21,20 @@ class InjectMooringScript
 
         $content = $response->getContent();
 
-        if (! is_string($content) || stripos($content, '</body>') === false) {
+        if (! is_string($content)) {
             return $response;
         }
 
-        if (str_contains($content, 'window.__MOORING__')) {
+        $pos = strripos($content, '</body>');
+        if ($pos === false || str_contains($content, 'window.__MOORING__')) {
             return $response;
         }
 
-        $snippet = $this->buildSnippet();
-        $updated = preg_replace('/<\/body>/i', $snippet."\n</body>", $content, 1);
+        $snippet = $this->buildSnippet($request);
+        $updated = substr_replace($content, $snippet."\n</body>", $pos, 7);
 
-        if (is_string($updated)) {
-            $response->setContent($updated);
-            $response->headers->remove('Content-Length');
-        }
+        $response->setContent($updated);
+        $response->headers->remove('Content-Length');
 
         return $response;
     }
@@ -72,9 +71,10 @@ class InjectMooringScript
         return true;
     }
 
-    protected function buildSnippet(): string
+    protected function buildSnippet(Request $request): string
     {
-        $prefix = '/'.trim((string) config('mooring.prefix', '_mooring'), '/');
+        $base = rtrim($request->getBaseUrl(), '/');
+        $prefix = $base.'/'.trim((string) config('mooring.prefix', '_mooring'), '/');
         $version = rawurlencode((string) config('mooring.cache_version', 'v1'));
 
         $clientConfig = json_encode([
@@ -83,6 +83,7 @@ class InjectMooringScript
             'pingUrl' => "{$prefix}/ping",
             'syncPullUrl' => "{$prefix}/sync/pull",
             'syncPushUrl' => "{$prefix}/sync/push",
+            'hasModels' => count((array) config('mooring.models', [])) > 0,
             'cacheVersion' => (string) config('mooring.cache_version', 'v1'),
             'exclude' => array_values((array) config('mooring.exclude', [])),
             'idempotencyHeader' => (string) config('mooring.idempotency.header', 'X-Mooring-Idempotency-Key'),

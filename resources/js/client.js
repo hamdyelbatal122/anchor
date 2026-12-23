@@ -1239,7 +1239,9 @@
             onlineState = true;
             refreshUI();
             syncQueue();
-            syncData();
+            if (config.hasModels) {
+                syncData();
+            }
         });
 
         window.addEventListener('offline', () => {
@@ -1251,10 +1253,12 @@
         setInterval(async () => {
             const items = await dbGetAll();
             const muts = await mutationsGetAll();
-            const hasPending =
-                items.some((i) => i.status === 'pending') || muts.some((m) => m.status === 'pending');
-            if (!onlineState || hasPending) {
+            const hasHttpPending = items.some((i) => i.status === 'pending');
+            const hasDataPending = muts.some((m) => m.status === 'pending');
+            if (!onlineState || hasHttpPending) {
                 syncQueue();
+            }
+            if (hasDataPending) {
                 syncData();
             }
         }, interval);
