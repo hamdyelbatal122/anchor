@@ -1,11 +1,13 @@
 # Mooring
 
+![Mooring - Offline Mode and Background Sync for Laravel](https://github.com/hamdyelbatal122/mooring/releases/download/v0.2.4/mooring-banner.jpg)
+
 [![Tests](https://github.com/hamdyelbatal122/mooring/actions/workflows/tests.yml/badge.svg)](https://github.com/hamdyelbatal122/mooring/actions/workflows/tests.yml)
 [![Latest Version on Packagist](https://img.shields.io/packagist/v/hamzi/mooring.svg)](https://packagist.org/packages/hamzi/mooring)
 [![PHP Version](https://img.shields.io/packagist/php-v/hamzi/mooring.svg)](https://packagist.org/packages/hamzi/mooring)
 [![License](https://img.shields.io/packagist/l/hamzi/mooring.svg)](LICENSE)
 
-Offline mode, background request syncing, and optional local-first model synchronization for Laravel applications.
+Offline mode, background request syncing, and optional local-first model synchronization for Laravel applications. [Watch the 30s offline demo](https://github.com/hamdyelbatal122/mooring/releases/download/v0.2.4/mooring-demo.webm).
 
 Install the package and your application continues working when connectivity drops: visited pages and assets load from cache, offline mutations from forms, `fetch()`, and `XMLHttpRequest` (Axios, Inertia, jQuery) are queued in IndexedDB, and everything replays automatically in order once the connection returns with fresh CSRF tokens and idempotency protection.
 
