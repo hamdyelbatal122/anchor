@@ -1280,6 +1280,9 @@
 
         const interval = Math.max(5000, Number(config.sync.pingIntervalMs || 15000));
         setInterval(async () => {
+            if (!navigator.onLine) {
+                return;
+            }
             const items = await dbGetAll();
             const muts = await mutationsGetAll();
             const hasHttpPending = items.some((i) => i.status === 'pending');
