@@ -1,6 +1,6 @@
 <?php
 
-namespace Hamzi\Anchor\Sync;
+namespace Hamzi\Mooring\Sync;
 
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
@@ -21,7 +21,7 @@ class SyncEngine
     {
         $models = $this->filterRegisteredModels($requestedTables);
 
-        if ($models === [] || ! Schema::hasTable('anchor_changes')) {
+        if ($models === [] || ! Schema::hasTable('mooring_changes')) {
             return [
                 'cursor' => $cursor,
                 'tables' => array_keys($models),
@@ -29,7 +29,7 @@ class SyncEngine
             ];
         }
 
-        $latestSeq = (int) (DB::table('anchor_changes')->max('seq') ?? 0);
+        $latestSeq = (int) (DB::table('mooring_changes')->max('seq') ?? 0);
 
         if ($cursor <= 0) {
             return [
@@ -39,7 +39,7 @@ class SyncEngine
             ];
         }
 
-        $rows = DB::table('anchor_changes')
+        $rows = DB::table('mooring_changes')
             ->whereIn('table_name', array_keys($models))
             ->where('seq', '>', $cursor)
             ->orderBy('seq')
@@ -115,7 +115,7 @@ class SyncEngine
             if ($modelClass === null) {
                 $rejected[] = [
                     'id' => $mutationId,
-                    'error' => "Table [{$table}] is not registered for Anchor sync.",
+                    'error' => "Table [{$table}] is not registered for Mooring sync.",
                 ];
 
                 continue;
@@ -144,8 +144,8 @@ class SyncEngine
                 continue;
             }
 
-            $allowedColumns = method_exists($prototype, 'anchorSyncColumns')
-                ? $prototype->anchorSyncColumns()
+            $allowedColumns = method_exists($prototype, 'mooringSyncColumns')
+                ? $prototype->mooringSyncColumns()
                 : $prototype->getFillable();
 
             $filteredData = $allowedColumns === []
@@ -171,7 +171,7 @@ class SyncEngine
                 }
             }
 
-            $rules = method_exists($prototype, 'anchorSyncRules') ? $prototype->anchorSyncRules() : [];
+            $rules = method_exists($prototype, 'mooringSyncRules') ? $prototype->mooringSyncRules() : [];
             if ($rules !== []) {
                 $candidateData = $existing
                     ? array_merge($this->extractPayload($existing), $mergedData)
@@ -195,8 +195,8 @@ class SyncEngine
             $applied[] = $mutationId;
         }
 
-        $nextCursor = Schema::hasTable('anchor_changes')
-            ? (int) (DB::table('anchor_changes')->max('seq') ?? 0)
+        $nextCursor = Schema::hasTable('mooring_changes')
+            ? (int) (DB::table('mooring_changes')->max('seq') ?? 0)
             : 0;
 
         return [
@@ -254,8 +254,8 @@ class SyncEngine
         /** @var Builder<Model> $query */
         $query = $modelClass::query();
 
-        if (method_exists($modelClass, 'scopeForAnchorSync')) {
-            $query->forAnchorSync($user);
+        if (method_exists($modelClass, 'scopeForMooringSync')) {
+            $query->forMooringSync($user);
         }
 
         return $query;
@@ -266,11 +266,11 @@ class SyncEngine
      */
     protected function latestFieldTimestamps(string $table, string $recordId): array
     {
-        if (! Schema::hasTable('anchor_changes')) {
+        if (! Schema::hasTable('mooring_changes')) {
             return [];
         }
 
-        $raw = DB::table('anchor_changes')
+        $raw = DB::table('mooring_changes')
             ->where('table_name', $table)
             ->where('record_id', $recordId)
             ->whereNotNull('field_timestamps')
@@ -308,8 +308,8 @@ class SyncEngine
             return $model;
         };
 
-        if (method_exists($modelClass, 'withoutAnchorLogging')) {
-            return $modelClass::withoutAnchorLogging($persist);
+        if (method_exists($modelClass, 'withoutMooringLogging')) {
+            return $modelClass::withoutMooringLogging($persist);
         }
 
         return $persist();
@@ -327,11 +327,11 @@ class SyncEngine
         array $fieldTimestamps,
         ?Authenticatable $user
     ): void {
-        if (! Schema::hasTable('anchor_changes')) {
+        if (! Schema::hasTable('mooring_changes')) {
             return;
         }
 
-        DB::table('anchor_changes')->insert([
+        DB::table('mooring_changes')->insert([
             'table_name' => $table,
             'record_id' => $recordId,
             'operation' => $operation,
@@ -347,8 +347,8 @@ class SyncEngine
      */
     protected function extractPayload(Model $model): array
     {
-        if (method_exists($model, 'anchorSyncPayload')) {
-            return $model->anchorSyncPayload();
+        if (method_exists($model, 'mooringSyncPayload')) {
+            return $model->mooringSyncPayload();
         }
 
         return $model->attributesToArray();

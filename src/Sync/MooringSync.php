@@ -1,17 +1,17 @@
 <?php
 
-namespace Hamzi\Anchor\Sync;
+namespace Hamzi\Mooring\Sync;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
-trait AnchorSync
+trait MooringSync
 {
-    protected static bool $anchorLoggingDisabled = false;
+    protected static bool $mooringLoggingDisabled = false;
 
-    public static function bootAnchorSync(): void
+    public static function bootMooringSync(): void
     {
         static::creating(function (Model $model): void {
             $keyName = $model->getKeyName();
@@ -21,31 +21,31 @@ trait AnchorSync
         });
 
         static::created(function (Model $model): void {
-            static::recordAnchorChange($model, 'upsert');
+            static::recordMooringChange($model, 'upsert');
         });
 
         static::updated(function (Model $model): void {
-            static::recordAnchorChange($model, 'upsert');
+            static::recordMooringChange($model, 'upsert');
         });
 
         static::deleted(function (Model $model): void {
-            static::recordAnchorChange($model, 'delete');
+            static::recordMooringChange($model, 'delete');
         });
     }
 
-    public static function withoutAnchorLogging(callable $callback): mixed
+    public static function withoutMooringLogging(callable $callback): mixed
     {
-        $previous = static::$anchorLoggingDisabled;
-        static::$anchorLoggingDisabled = true;
+        $previous = static::$mooringLoggingDisabled;
+        static::$mooringLoggingDisabled = true;
 
         try {
             return $callback();
         } finally {
-            static::$anchorLoggingDisabled = $previous;
+            static::$mooringLoggingDisabled = $previous;
         }
     }
 
-    public function anchorSyncTable(): string
+    public function mooringSyncTable(): string
     {
         return $this->getTable();
     }
@@ -53,7 +53,7 @@ trait AnchorSync
     /**
      * @return array<int, string>
      */
-    public function anchorSyncColumns(): array
+    public function mooringSyncColumns(): array
     {
         if (property_exists($this, 'syncable') && is_array($this->syncable)) {
             return $this->syncable;
@@ -65,7 +65,7 @@ trait AnchorSync
     /**
      * @return array<string, mixed>
      */
-    public function anchorSyncRules(): array
+    public function mooringSyncRules(): array
     {
         return [];
     }
@@ -73,9 +73,9 @@ trait AnchorSync
     /**
      * @return array<string, mixed>
      */
-    public function anchorSyncPayload(): array
+    public function mooringSyncPayload(): array
     {
-        $columns = $this->anchorSyncColumns();
+        $columns = $this->mooringSyncColumns();
         $data = [$this->getKeyName() => (string) $this->getKey()];
 
         if ($columns === []) {
@@ -93,18 +93,18 @@ trait AnchorSync
         return $data;
     }
 
-    protected static function recordAnchorChange(Model $model, string $operation): void
+    protected static function recordMooringChange(Model $model, string $operation): void
     {
-        if (static::$anchorLoggingDisabled) {
+        if (static::$mooringLoggingDisabled) {
             return;
         }
 
-        if (! Schema::hasTable('anchor_changes')) {
+        if (! Schema::hasTable('mooring_changes')) {
             return;
         }
 
         $nowMs = (int) floor(microtime(true) * 1000);
-        $payload = $operation === 'delete' ? null : $model->anchorSyncPayload();
+        $payload = $operation === 'delete' ? null : $model->mooringSyncPayload();
         $fieldTimestamps = [];
 
         if (is_array($payload)) {
@@ -113,8 +113,8 @@ trait AnchorSync
             }
         }
 
-        DB::table('anchor_changes')->insert([
-            'table_name' => $model->anchorSyncTable(),
+        DB::table('mooring_changes')->insert([
+            'table_name' => $model->mooringSyncTable(),
             'record_id' => (string) $model->getKey(),
             'operation' => $operation,
             'payload' => $payload !== null ? json_encode($payload) : null,

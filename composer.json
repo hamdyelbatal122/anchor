@@ -1,5 +1,5 @@
 {
-    "name": "hamzi/anchor",
+    "name": "hamzi/mooring",
     "description": "Zero-config offline mode & automatic background sync for any Laravel application.",
     "keywords": [
         "laravel",
@@ -12,7 +12,7 @@
         "indexeddb",
         "idempotency"
     ],
-    "homepage": "https://github.com/hamdyelbatal122/anchor",
+    "homepage": "https://github.com/hamdyelbatal122/mooring",
     "license": "MIT",
     "type": "library",
     "authors": [
@@ -35,18 +35,18 @@
     },
     "autoload": {
         "psr-4": {
-            "Hamzi\\Anchor\\": "src/"
+            "Hamzi\\Mooring\\": "src/"
         }
     },
     "autoload-dev": {
         "psr-4": {
-            "Hamzi\\Anchor\\Tests\\": "tests/"
+            "Hamzi\\Mooring\\Tests\\": "tests/"
         }
     },
     "extra": {
         "laravel": {
             "providers": [
-                "Hamzi\\Anchor\\AnchorServiceProvider"
+                "Hamzi\\Mooring\\MooringServiceProvider"
             ]
         }
     },

@@ -1,6 +1,6 @@
 <?php
 
-namespace Hamzi\Anchor\Http\Middleware;
+namespace Hamzi\Mooring\Http\Middleware;
 
 use Closure;
 use Illuminate\Contracts\Cache\Lock;
@@ -14,7 +14,7 @@ class HandleOfflineIdempotency
 {
     public function handle(Request $request, Closure $next): Response
     {
-        if (! config('anchor.enabled', true) || ! config('anchor.idempotency.enabled', true)) {
+        if (! config('mooring.enabled', true) || ! config('mooring.idempotency.enabled', true)) {
             return $next($request);
         }
 
@@ -22,7 +22,7 @@ class HandleOfflineIdempotency
             return $next($request);
         }
 
-        $headerName = (string) config('anchor.idempotency.header', 'X-Anchor-Idempotency-Key');
+        $headerName = (string) config('mooring.idempotency.header', 'X-Mooring-Idempotency-Key');
         $key = trim((string) $request->header($headerName, ''));
 
         if ($key === '') {
@@ -48,7 +48,7 @@ class HandleOfflineIdempotency
             $response = $next($request);
 
             if ($response->getStatusCode() < 500) {
-                $ttl = max(60, (int) config('anchor.idempotency.ttl', 86400));
+                $ttl = max(60, (int) config('mooring.idempotency.ttl', 86400));
 
                 $this->safeCachePut($cacheKey, [
                     'status' => $response->getStatusCode(),
@@ -127,7 +127,7 @@ class HandleOfflineIdempotency
             $actor = $request->hasSession() ? $request->session()->getId() : $request->ip();
         }
 
-        return 'anchor:idempotency:'.sha1(implode('|', [
+        return 'mooring:idempotency:'.sha1(implode('|', [
             (string) $actor,
             $request->method(),
             $request->path(),
@@ -137,7 +137,7 @@ class HandleOfflineIdempotency
 
     protected function cacheStore(): CacheRepository
     {
-        $store = config('anchor.idempotency.cache_store');
+        $store = config('mooring.idempotency.cache_store');
 
         return $store ? Cache::store($store) : Cache::store();
     }
@@ -148,7 +148,7 @@ class HandleOfflineIdempotency
     protected function rebuildCachedResponse(array $cached): Response
     {
         $headers = [
-            'X-Anchor-Replayed' => 'true',
+            'X-Mooring-Replayed' => 'true',
         ];
 
         if (! empty($cached['content_type'])) {

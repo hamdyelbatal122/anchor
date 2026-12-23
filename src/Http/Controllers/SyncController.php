@@ -1,8 +1,8 @@
 <?php
 
-namespace Hamzi\Anchor\Http\Controllers;
+namespace Hamzi\Mooring\Http\Controllers;
 
-use Hamzi\Anchor\Sync\SyncEngine;
+use Hamzi\Mooring\Sync\SyncEngine;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;

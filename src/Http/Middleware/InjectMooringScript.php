@@ -1,6 +1,6 @@
 <?php
 
-namespace Hamzi\Anchor\Http\Middleware;
+namespace Hamzi\Mooring\Http\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
@@ -8,7 +8,7 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
-class InjectAnchorScript
+class InjectMooringScript
 {
     public function handle(Request $request, Closure $next): Response
     {
@@ -25,7 +25,7 @@ class InjectAnchorScript
             return $response;
         }
 
-        if (str_contains($content, 'window.__ANCHOR__')) {
+        if (str_contains($content, 'window.__MOORING__')) {
             return $response;
         }
 
@@ -42,7 +42,7 @@ class InjectAnchorScript
 
     protected function shouldInject(Request $request, Response $response): bool
     {
-        if (! config('anchor.enabled', true)) {
+        if (! config('mooring.enabled', true)) {
             return false;
         }
 
@@ -63,7 +63,7 @@ class InjectAnchorScript
             return false;
         }
 
-        foreach ((array) config('anchor.exclude', []) as $pattern) {
+        foreach ((array) config('mooring.exclude', []) as $pattern) {
             if ($request->is($pattern)) {
                 return false;
             }
@@ -74,8 +74,8 @@ class InjectAnchorScript
 
     protected function buildSnippet(): string
     {
-        $prefix = '/'.trim((string) config('anchor.prefix', '_anchor'), '/');
-        $version = rawurlencode((string) config('anchor.cache_version', 'v1'));
+        $prefix = '/'.trim((string) config('mooring.prefix', '_mooring'), '/');
+        $version = rawurlencode((string) config('mooring.cache_version', 'v1'));
 
         $clientConfig = json_encode([
             'prefix' => $prefix,
@@ -83,27 +83,27 @@ class InjectAnchorScript
             'pingUrl' => "{$prefix}/ping",
             'syncPullUrl' => "{$prefix}/sync/pull",
             'syncPushUrl' => "{$prefix}/sync/push",
-            'cacheVersion' => (string) config('anchor.cache_version', 'v1'),
-            'exclude' => array_values((array) config('anchor.exclude', [])),
-            'idempotencyHeader' => (string) config('anchor.idempotency.header', 'X-Anchor-Idempotency-Key'),
+            'cacheVersion' => (string) config('mooring.cache_version', 'v1'),
+            'exclude' => array_values((array) config('mooring.exclude', [])),
+            'idempotencyHeader' => (string) config('mooring.idempotency.header', 'X-Mooring-Idempotency-Key'),
             'sync' => [
-                'interceptForms' => (bool) config('anchor.sync.intercept_forms', true),
-                'interceptFetch' => (bool) config('anchor.sync.intercept_fetch', true),
-                'interceptXhr' => (bool) config('anchor.sync.intercept_xhr', true),
-                'maxRetries' => (int) config('anchor.sync.max_retries', 5),
-                'pingIntervalMs' => (int) config('anchor.sync.ping_interval_ms', 15000),
-                'clearOnLogout' => (bool) config('anchor.sync.clear_on_logout', true),
+                'interceptForms' => (bool) config('mooring.sync.intercept_forms', true),
+                'interceptFetch' => (bool) config('mooring.sync.intercept_fetch', true),
+                'interceptXhr' => (bool) config('mooring.sync.intercept_xhr', true),
+                'maxRetries' => (int) config('mooring.sync.max_retries', 5),
+                'pingIntervalMs' => (int) config('mooring.sync.ping_interval_ms', 15000),
+                'clearOnLogout' => (bool) config('mooring.sync.clear_on_logout', true),
             ],
             'widget' => [
-                'enabled' => (bool) config('anchor.widget.enabled', true),
-                'position' => (string) config('anchor.widget.position', 'bottom-right'),
-                'theme' => (string) config('anchor.widget.theme', 'auto'),
-                'showWhenOnline' => (bool) config('anchor.widget.show_when_online', false),
-                'dir' => (string) config('anchor.widget.dir', 'auto'),
+                'enabled' => (bool) config('mooring.widget.enabled', true),
+                'position' => (string) config('mooring.widget.position', 'bottom-right'),
+                'theme' => (string) config('mooring.widget.theme', 'auto'),
+                'showWhenOnline' => (bool) config('mooring.widget.show_when_online', false),
+                'dir' => (string) config('mooring.widget.dir', 'auto'),
             ],
         ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 
-        return "<script>window.__ANCHOR__={$clientConfig};</script>"
+        return "<script>window.__MOORING__={$clientConfig};</script>"
             ."<script src=\"{$prefix}/client.js?v={$version}\" defer></script>";
     }
 }

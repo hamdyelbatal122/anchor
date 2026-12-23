@@ -4,7 +4,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Route;
 
-$storePath = storage_path('app/anchor_demo_notes.json');
+$storePath = storage_path('app/mooring_demo_notes.json');
 
 $readNotes = static function () use ($storePath): array {
     if (! File::exists($storePath)) {

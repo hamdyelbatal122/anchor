@@ -1,24 +1,24 @@
 <?php
 
-namespace Hamzi\Anchor\Tests;
+namespace Hamzi\Mooring\Tests;
 
 use Illuminate\Support\Facades\Route;
 
-class AnchorTest extends TestCase
+class MooringTest extends TestCase
 {
     public function test_it_serves_the_service_worker_with_root_scope_header(): void
     {
-        $response = $this->get('/_anchor/sw.js');
+        $response = $this->get('/_mooring/sw.js');
 
         $response->assertOk();
         $response->assertHeader('Service-Worker-Allowed', '/');
         $this->assertStringContainsString('application/javascript', (string) $response->headers->get('Content-Type'));
-        $this->assertStringContainsString('__ANCHOR_SW_CONFIG__', (string) $response->getContent());
+        $this->assertStringContainsString('__MOORING_SW_CONFIG__', (string) $response->getContent());
     }
 
     public function test_it_serves_the_default_offline_page(): void
     {
-        $response = $this->get('/_anchor/offline');
+        $response = $this->get('/_mooring/offline');
 
         $response->assertOk();
         $this->assertStringContainsString('text/html', (string) $response->headers->get('Content-Type'));
@@ -27,9 +27,9 @@ class AnchorTest extends TestCase
 
     public function test_service_worker_uses_custom_offline_page_when_configured(): void
     {
-        config()->set('anchor.offline_page', '/custom-offline');
+        config()->set('mooring.offline_page', '/custom-offline');
 
-        $response = $this->get('/_anchor/sw.js');
+        $response = $this->get('/_mooring/sw.js');
 
         $response->assertOk();
         $this->assertStringContainsString('"offlineUrl":"/custom-offline"', (string) $response->getContent());
@@ -37,16 +37,16 @@ class AnchorTest extends TestCase
 
     public function test_it_serves_the_client_script(): void
     {
-        $response = $this->get('/_anchor/client.js');
+        $response = $this->get('/_mooring/client.js');
 
         $response->assertOk();
         $this->assertStringContainsString('application/javascript', (string) $response->headers->get('Content-Type'));
-        $this->assertStringContainsString('window.Anchor', (string) $response->getContent());
+        $this->assertStringContainsString('window.Mooring', (string) $response->getContent());
     }
 
     public function test_ping_endpoint_returns_ok_and_fresh_csrf_token(): void
     {
-        $response = $this->getJson('/_anchor/ping');
+        $response = $this->getJson('/_mooring/ping');
 
         $response->assertOk()
             ->assertJsonStructure(['ok', 'csrf_token', 'timestamp'])
@@ -65,8 +65,8 @@ class AnchorTest extends TestCase
 
         $response->assertOk();
         $html = (string) $response->getContent();
-        $this->assertStringContainsString('window.__ANCHOR__=', $html);
-        $this->assertStringContainsString('/_anchor/client.js', $html);
+        $this->assertStringContainsString('window.__MOORING__=', $html);
+        $this->assertStringContainsString('/_mooring/client.js', $html);
     }
 
     public function test_it_does_not_inject_into_json_responses_or_excluded_routes(): void
@@ -78,11 +78,11 @@ class AnchorTest extends TestCase
 
         $jsonRes = $this->get('/demo-json');
         $jsonRes->assertOk();
-        $this->assertStringNotContainsString('__ANCHOR__', (string) $jsonRes->getContent());
+        $this->assertStringNotContainsString('__MOORING__', (string) $jsonRes->getContent());
 
         $excludedRes = $this->get('/horizon/dashboard');
         $excludedRes->assertOk();
-        $this->assertStringNotContainsString('__ANCHOR__', (string) $excludedRes->getContent());
+        $this->assertStringNotContainsString('__MOORING__', (string) $excludedRes->getContent());
     }
 
     public function test_idempotency_middleware_prevents_duplicate_mutations(): void
@@ -95,16 +95,16 @@ class AnchorTest extends TestCase
             return response()->json(['order_number' => $counter], 201);
         });
 
-        $headers = ['X-Anchor-Idempotency-Key' => 'req-abc-123'];
+        $headers = ['X-Mooring-Idempotency-Key' => 'req-abc-123'];
 
         $first = $this->postJson('/api/orders', ['total' => 100], $headers);
         $first->assertStatus(201)->assertJson(['order_number' => 1]);
-        $this->assertNull($first->headers->get('X-Anchor-Replayed'));
+        $this->assertNull($first->headers->get('X-Mooring-Replayed'));
 
         $second = $this->postJson('/api/orders', ['total' => 100], $headers);
         $second->assertStatus(201)
             ->assertJson(['order_number' => 1])
-            ->assertHeader('X-Anchor-Replayed', 'true');
+            ->assertHeader('X-Mooring-Replayed', 'true');
 
         $this->assertSame(1, $counter);
     }
@@ -119,11 +119,11 @@ class AnchorTest extends TestCase
             return response()->json(['count' => $counter], 201);
         });
 
-        $this->postJson('/api/tasks', ['title' => 'A'], ['X-Anchor-Idempotency-Key' => 'key-1'])
+        $this->postJson('/api/tasks', ['title' => 'A'], ['X-Mooring-Idempotency-Key' => 'key-1'])
             ->assertStatus(201)
             ->assertJson(['count' => 1]);
 
-        $this->postJson('/api/tasks', ['title' => 'B'], ['X-Anchor-Idempotency-Key' => 'key-2'])
+        $this->postJson('/api/tasks', ['title' => 'B'], ['X-Mooring-Idempotency-Key' => 'key-2'])
             ->assertStatus(201)
             ->assertJson(['count' => 2]);
 

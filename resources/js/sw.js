@@ -1,18 +1,18 @@
 (function () {
     'use strict';
 
-    const cfg = self.__ANCHOR_SW_CONFIG__ || {
+    const cfg = self.__MOORING_SW_CONFIG__ || {
         cacheVersion: 'v1',
         precache: ['/'],
         exclude: [],
-        prefix: '/_anchor',
-        offlineUrl: '/_anchor/offline',
+        prefix: '/_mooring',
+        offlineUrl: '/_mooring/offline',
         maxCachedPages: 100,
         maxCachedAssets: 150,
     };
 
-    const PAGE_CACHE = `anchor-pages-${cfg.cacheVersion}`;
-    const ASSET_CACHE = `anchor-assets-${cfg.cacheVersion}`;
+    const PAGE_CACHE = `mooring-pages-${cfg.cacheVersion}`;
+    const ASSET_CACHE = `mooring-assets-${cfg.cacheVersion}`;
     const ACTIVE_CACHES = [PAGE_CACHE, ASSET_CACHE];
 
     const STATIC_EXT_RE = /\.(?:css|js|mjs|png|jpe?g|gif|webp|avif|svg|ico|woff2?|ttf|eot|otf)$/i;
@@ -109,7 +109,7 @@
                 .then((keys) =>
                     Promise.all(
                         keys
-                            .filter((key) => key.startsWith('anchor-') && !ACTIVE_CACHES.includes(key))
+                            .filter((key) => key.startsWith('mooring-') && !ACTIVE_CACHES.includes(key))
                             .map((key) => caches.delete(key))
                     )
                 )
@@ -125,7 +125,7 @@
                     .keys()
                     .then((keys) =>
                         Promise.all(
-                            keys.filter((k) => k.startsWith('anchor-')).map((k) => caches.delete(k))
+                            keys.filter((k) => k.startsWith('mooring-')).map((k) => caches.delete(k))
                         )
                     )
             );

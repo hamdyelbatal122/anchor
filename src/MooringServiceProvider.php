@@ -1,30 +1,30 @@
 <?php
 
-namespace Hamzi\Anchor;
+namespace Hamzi\Mooring;
 
-use Hamzi\Anchor\Console\InstallCommand;
-use Hamzi\Anchor\Http\Controllers\AnchorController;
-use Hamzi\Anchor\Http\Controllers\SyncController;
-use Hamzi\Anchor\Http\Middleware\HandleOfflineIdempotency;
-use Hamzi\Anchor\Http\Middleware\InjectAnchorScript;
-use Hamzi\Anchor\Sync\SyncEngine;
-use Hamzi\Anchor\Sync\SyncRegistry;
+use Hamzi\Mooring\Console\InstallCommand;
+use Hamzi\Mooring\Http\Controllers\MooringController;
+use Hamzi\Mooring\Http\Controllers\SyncController;
+use Hamzi\Mooring\Http\Middleware\HandleOfflineIdempotency;
+use Hamzi\Mooring\Http\Middleware\InjectMooringScript;
+use Hamzi\Mooring\Sync\SyncEngine;
+use Hamzi\Mooring\Sync\SyncRegistry;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
-class AnchorServiceProvider extends ServiceProvider
+class MooringServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
         $this->mergeConfigFrom(
-            __DIR__.'/../config/anchor.php',
-            'anchor'
+            __DIR__.'/../config/mooring.php',
+            'mooring'
         );
 
         $this->app->singleton(SyncRegistry::class, function (): SyncRegistry {
-            return new SyncRegistry((array) config('anchor.models', []));
+            return new SyncRegistry((array) config('mooring.models', []));
         });
 
         $this->app->singleton(SyncEngine::class, function ($app): SyncEngine {
@@ -34,28 +34,28 @@ class AnchorServiceProvider extends ServiceProvider
 
     public function boot(Router $router): void
     {
-        $this->loadViewsFrom(__DIR__.'/../resources/views', 'anchor');
+        $this->loadViewsFrom(__DIR__.'/../resources/views', 'mooring');
         $this->loadMigrationsFrom(__DIR__.'/../database/migrations');
 
         if ($this->app->runningInConsole()) {
             $this->publishes([
-                __DIR__.'/../config/anchor.php' => config_path('anchor.php'),
-            ], 'anchor-config');
+                __DIR__.'/../config/mooring.php' => config_path('mooring.php'),
+            ], 'mooring-config');
 
             $this->publishes([
-                __DIR__.'/../resources/views' => resource_path('views/vendor/anchor'),
-            ], 'anchor-views');
+                __DIR__.'/../resources/views' => resource_path('views/vendor/mooring'),
+            ], 'mooring-views');
 
             $this->publishes([
                 __DIR__.'/../database/migrations' => database_path('migrations'),
-            ], 'anchor-migrations');
+            ], 'mooring-migrations');
 
             $this->commands([
                 InstallCommand::class,
             ]);
         }
 
-        if (! config('anchor.enabled', true)) {
+        if (! config('mooring.enabled', true)) {
             return;
         }
 
@@ -65,25 +65,25 @@ class AnchorServiceProvider extends ServiceProvider
 
     protected function registerRoutes(): void
     {
-        $prefix = trim((string) config('anchor.prefix', '_anchor'), '/');
+        $prefix = trim((string) config('mooring.prefix', '_mooring'), '/');
 
         Route::prefix($prefix)
-            ->name('anchor.')
+            ->name('mooring.')
             ->group(function (): void {
-                Route::get('/sw.js', [AnchorController::class, 'serviceWorker'])
+                Route::get('/sw.js', [MooringController::class, 'serviceWorker'])
                     ->name('sw');
 
-                Route::get('/client.js', [AnchorController::class, 'clientScript'])
+                Route::get('/client.js', [MooringController::class, 'clientScript'])
                     ->name('client');
 
-                Route::get('/ping', [AnchorController::class, 'ping'])
+                Route::get('/ping', [MooringController::class, 'ping'])
                     ->middleware('web')
                     ->name('ping');
 
-                Route::get('/offline', [AnchorController::class, 'offline'])
+                Route::get('/offline', [MooringController::class, 'offline'])
                     ->name('offline');
 
-                $syncMiddleware = (array) config('anchor.sync_middleware', ['web', 'auth']);
+                $syncMiddleware = (array) config('mooring.sync_middleware', ['web', 'auth']);
 
                 Route::get('/sync/pull', [SyncController::class, 'pull'])
                     ->middleware($syncMiddleware)
@@ -101,14 +101,14 @@ class AnchorServiceProvider extends ServiceProvider
 
         if (method_exists($kernel, 'appendMiddlewareToGroup')) {
             $kernel->appendMiddlewareToGroup('web', HandleOfflineIdempotency::class);
-            $kernel->appendMiddlewareToGroup('web', InjectAnchorScript::class);
+            $kernel->appendMiddlewareToGroup('web', InjectMooringScript::class);
             $kernel->appendMiddlewareToGroup('api', HandleOfflineIdempotency::class);
 
             return;
         }
 
         $router->pushMiddlewareToGroup('web', HandleOfflineIdempotency::class);
-        $router->pushMiddlewareToGroup('web', InjectAnchorScript::class);
+        $router->pushMiddlewareToGroup('web', InjectMooringScript::class);
         $router->pushMiddlewareToGroup('api', HandleOfflineIdempotency::class);
     }
 }

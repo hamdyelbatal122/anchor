@@ -1,19 +1,19 @@
 (function () {
     'use strict';
 
-    if (window.Anchor) {
+    if (window.Mooring) {
         return;
     }
 
-    const config = window.__ANCHOR__ || {
-        prefix: '/_anchor',
-        swUrl: '/_anchor/sw.js',
-        pingUrl: '/_anchor/ping',
-        syncPullUrl: '/_anchor/sync/pull',
-        syncPushUrl: '/_anchor/sync/push',
+    const config = window.__MOORING__ || {
+        prefix: '/_mooring',
+        swUrl: '/_mooring/sw.js',
+        pingUrl: '/_mooring/ping',
+        syncPullUrl: '/_mooring/sync/pull',
+        syncPushUrl: '/_mooring/sync/push',
         cacheVersion: 'v1',
         exclude: [],
-        idempotencyHeader: 'X-Anchor-Idempotency-Key',
+        idempotencyHeader: 'X-Mooring-Idempotency-Key',
         sync: {
             interceptForms: true,
             interceptFetch: true,
@@ -31,7 +31,7 @@
         },
     };
 
-    const DB_NAME = 'anchor_db';
+    const DB_NAME = 'mooring_db';
     const DB_VERSION = 2;
     const STORE_NAME = 'queue';
     const RECORDS_STORE = 'records';
@@ -73,7 +73,7 @@
         if (window.crypto && typeof window.crypto.randomUUID === 'function') {
             return window.crypto.randomUUID();
         }
-        return 'anc-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+        return 'mrn-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
     }
 
     function matchesPattern(pathname, pattern) {
@@ -103,7 +103,7 @@
                 fn(detail);
             } catch (_) {}
         });
-        window.dispatchEvent(new CustomEvent(`anchor:${eventName}`, { detail }));
+        window.dispatchEvent(new CustomEvent(`mooring:${eventName}`, { detail }));
     }
 
     function on(eventName, fn) {
@@ -793,7 +793,7 @@
                         statusText: 'Accepted',
                         headers: {
                             'Content-Type': 'application/json',
-                            'X-Anchor-Queued': 'true',
+                            'X-Mooring-Queued': 'true',
                             [config.idempotencyHeader]: queued.id,
                         },
                     }
@@ -833,7 +833,7 @@
 
             const headerMap = {
                 'content-type': 'application/json',
-                'x-anchor-queued': 'true',
+                'x-mooring-queued': 'true',
                 [config.idempotencyHeader.toLowerCase()]: queued.id,
             };
 
@@ -867,28 +867,28 @@
         }
 
         proto.open = function (method, url) {
-            this._anchorMethod = String(method || 'GET').toUpperCase();
-            this._anchorUrl = String(url || '');
-            this._anchorHeaders = {};
+            this._mooringMethod = String(method || 'GET').toUpperCase();
+            this._mooringUrl = String(url || '');
+            this._mooringHeaders = {};
             return origOpen.apply(this, arguments);
         };
 
         proto.setRequestHeader = function (name, value) {
-            if (this._anchorHeaders) {
-                this._anchorHeaders[String(name).toLowerCase()] = String(value);
+            if (this._mooringHeaders) {
+                this._mooringHeaders[String(name).toLowerCase()] = String(value);
             }
             return origSetRequestHeader.apply(this, arguments);
         };
 
         proto.send = function (body) {
-            const method = this._anchorMethod || 'GET';
-            const url = this._anchorUrl || '';
+            const method = this._mooringMethod || 'GET';
+            const url = this._mooringUrl || '';
 
             if (!MUTATING_METHODS.includes(method) || isExcludedUrl(url)) {
                 return origSend.apply(this, arguments);
             }
 
-            const headers = this._anchorHeaders || {};
+            const headers = this._mooringHeaders || {};
 
             if (!navigator.onLine) {
                 onlineState = false;
@@ -922,7 +922,7 @@
             async (event) => {
                 const form = event.target;
                 if (!(form instanceof HTMLFormElement)) return;
-                if (form.hasAttribute('data-anchor-ignore')) return;
+                if (form.hasAttribute('data-mooring-ignore')) return;
 
                 const action = form.getAttribute('action') || window.location.href;
                 const rawMethod = (form.getAttribute('method') || 'GET').toUpperCase();
@@ -943,7 +943,7 @@
                 const formData = new FormData(form);
                 const spoofed = formData.get('_method');
                 const effectiveMethod = spoofed ? String(spoofed).toUpperCase() : rawMethod;
-                const label = form.getAttribute('data-anchor-label') || `${effectiveMethod} ${new URL(action, window.location.origin).pathname}`;
+                const label = form.getAttribute('data-mooring-label') || `${effectiveMethod} ${new URL(action, window.location.origin).pathname}`;
 
                 await enqueueRequest({
                     url: action,
@@ -953,7 +953,7 @@
                     label,
                 });
 
-                form.dispatchEvent(new CustomEvent('anchor:form-queued', { bubbles: true }));
+                form.dispatchEvent(new CustomEvent('mooring:form-queued', { bubbles: true }));
             },
             true
         );
@@ -971,7 +971,7 @@
         if (!config.widget || !config.widget.enabled) return;
 
         const host = document.createElement('div');
-        host.id = 'anchor-widget-host';
+        host.id = 'mooring-widget-host';
         const shadow = host.attachShadow({ mode: 'open' });
 
         const pos = config.widget.position || 'bottom-right';
@@ -1097,7 +1097,7 @@
   <div class="toast" id="toast"></div>
   <div class="panel" id="panel">
     <div class="panel-head">
-      <span>Anchor Sync</span>
+      <span>Mooring Sync</span>
       <div class="actions">
         <button class="btn primary" id="syncAllBtn">Sync</button>
         <button class="btn" id="closeBtn">Close</button>
@@ -1272,7 +1272,7 @@
         }
     }
 
-    window.Anchor = {
+    window.Mooring = {
         version: config.cacheVersion,
         isOnline: () => onlineState,
         sync: async () => {

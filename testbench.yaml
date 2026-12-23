@@ -3,7 +3,7 @@ env:
   - SESSION_DRIVER=file
 
 providers:
-  - Hamzi\Anchor\AnchorServiceProvider
+  - Hamzi\Mooring\MooringServiceProvider
 
 workbench:
   start: '/'

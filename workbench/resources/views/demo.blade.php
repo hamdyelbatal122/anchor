@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>Anchor Live Demo</title>
+    <title>Mooring Live Demo</title>
     <style>
         * { box-sizing: border-box; }
         body {
@@ -88,7 +88,7 @@
 </head>
 <body>
 <div class="container">
-    <h1>Anchor Live Demo</h1>
+    <h1>Mooring Live Demo</h1>
     <p class="sub">Toggle Offline in Chrome DevTools (Network tab), submit via Form, fetch, or XHR, then go back Online to watch automatic sync.</p>
 
     <div class="grid">
@@ -118,7 +118,7 @@
     <div class="card">
         <div class="list-head">
             <h2>Saved on Server ({{ count($notes) }})</h2>
-            <form method="POST" action="/notes/clear" data-anchor-ignore style="margin:0;">
+            <form method="POST" action="/notes/clear" data-mooring-ignore style="margin:0;">
                 @csrf
                 <button type="submit" class="btn-muted">Clear</button>
             </form>
@@ -194,7 +194,7 @@
         xhr.send(JSON.stringify({ title, source: 'xhr' }));
     });
 
-    window.addEventListener('anchor:synced', () => {
+    window.addEventListener('mooring:synced', () => {
         log('Queued item synced! Reloading...');
         setTimeout(() => window.location.reload(), 600);
     });

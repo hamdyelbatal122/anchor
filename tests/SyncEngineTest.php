@@ -1,9 +1,9 @@
 <?php
 
-namespace Hamzi\Anchor\Tests;
+namespace Hamzi\Mooring\Tests;
 
-use Hamzi\Anchor\Sync\AnchorSync;
-use Hamzi\Anchor\Sync\SyncRegistry;
+use Hamzi\Mooring\Sync\MooringSync;
+use Hamzi\Mooring\Sync\SyncRegistry;
 use Illuminate\Auth\GenericUser;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
@@ -12,7 +12,7 @@ use Illuminate\Support\Str;
 
 class SyncCustomer extends Model
 {
-    use AnchorSync;
+    use MooringSync;
 
     protected $table = 'sync_customers';
 
@@ -24,7 +24,7 @@ class SyncCustomer extends Model
 
     protected array $syncable = ['name', 'phone', 'branch_id'];
 
-    public function anchorSyncRules(): array
+    public function mooringSyncRules(): array
     {
         return [
             'name' => ['required', 'string', 'max:100'],
@@ -34,7 +34,7 @@ class SyncCustomer extends Model
 
 class SyncInvoice extends Model
 {
-    use AnchorSync;
+    use MooringSync;
 
     protected $table = 'sync_invoices';
 
@@ -81,15 +81,15 @@ class SyncEngineTest extends TestCase
     {
         auth()->logout();
 
-        $this->getJson('/_anchor/sync/pull?cursor=0')->assertUnauthorized();
-        $this->postJson('/_anchor/sync/push', ['mutations' => []])->assertUnauthorized();
+        $this->getJson('/_mooring/sync/pull?cursor=0')->assertUnauthorized();
+        $this->postJson('/_mooring/sync/push', ['mutations' => []])->assertUnauthorized();
     }
 
     public function test_initial_pull_and_delta_pull_track_changes_and_deletes(): void
     {
         $c1 = SyncCustomer::create(['name' => 'Ahmed', 'phone' => '0100']);
 
-        $initial = $this->getJson('/_anchor/sync/pull?cursor=0');
+        $initial = $this->getJson('/_mooring/sync/pull?cursor=0');
         $initial->assertOk();
         $this->assertCount(1, $initial->json('changes'));
         $this->assertSame('Ahmed', $initial->json('changes.0.payload.name'));
@@ -101,7 +101,7 @@ class SyncEngineTest extends TestCase
         $c2 = SyncCustomer::create(['name' => 'Sara', 'phone' => '0122']);
         $c2->delete();
 
-        $delta = $this->getJson('/_anchor/sync/pull?cursor='.$cursor);
+        $delta = $this->getJson('/_mooring/sync/pull?cursor='.$cursor);
         $delta->assertOk();
 
         $changes = $delta->json('changes');
@@ -117,7 +117,7 @@ class SyncEngineTest extends TestCase
         $invoiceId = (string) Str::ulid();
         $nowMs = (int) floor(microtime(true) * 1000);
 
-        $response = $this->postJson('/_anchor/sync/push', [
+        $response = $this->postJson('/_mooring/sync/push', [
             'mutations' => [
                 [
                     'id' => 'mut-1',
@@ -155,7 +155,7 @@ class SyncEngineTest extends TestCase
         $baseTs = (int) floor(microtime(true) * 1000) + 1000;
 
         // Device A updates name at t+1000
-        $this->postJson('/_anchor/sync/push', [
+        $this->postJson('/_mooring/sync/push', [
             'mutations' => [
                 [
                     'id' => 'mut-a',
@@ -169,7 +169,7 @@ class SyncEngineTest extends TestCase
         ])->assertOk();
 
         // Device B had an older name value (stale) but a newer phone value
-        $this->postJson('/_anchor/sync/push', [
+        $this->postJson('/_mooring/sync/push', [
             'mutations' => [
                 [
                     'id' => 'mut-b',
@@ -193,7 +193,7 @@ class SyncEngineTest extends TestCase
         $invalidId = (string) Str::ulid();
         $nowMs = (int) floor(microtime(true) * 1000);
 
-        $response = $this->postJson('/_anchor/sync/push', [
+        $response = $this->postJson('/_mooring/sync/push', [
             'mutations' => [
                 [
                     'id' => 'bad-1',

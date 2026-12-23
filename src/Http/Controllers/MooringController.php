@@ -1,32 +1,32 @@
 <?php
 
-namespace Hamzi\Anchor\Http\Controllers;
+namespace Hamzi\Mooring\Http\Controllers;
 
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
 use Illuminate\Routing\Controller;
 
-class AnchorController extends Controller
+class MooringController extends Controller
 {
     public function serviceWorker(): Response
     {
         $path = __DIR__.'/../../../resources/js/sw.js';
         $script = file_exists($path) ? (string) file_get_contents($path) : '';
 
-        $prefix = '/'.trim((string) config('anchor.prefix', '_anchor'), '/');
-        $offlineUrl = config('anchor.offline_page') ?: "{$prefix}/offline";
+        $prefix = '/'.trim((string) config('mooring.prefix', '_mooring'), '/');
+        $offlineUrl = config('mooring.offline_page') ?: "{$prefix}/offline";
 
         $swConfig = json_encode([
-            'cacheVersion' => (string) config('anchor.cache_version', 'v1'),
-            'precache' => array_values((array) config('anchor.precache', ['/'])),
-            'exclude' => array_values((array) config('anchor.exclude', [])),
+            'cacheVersion' => (string) config('mooring.cache_version', 'v1'),
+            'precache' => array_values((array) config('mooring.precache', ['/'])),
+            'exclude' => array_values((array) config('mooring.exclude', [])),
             'prefix' => $prefix,
             'offlineUrl' => (string) $offlineUrl,
-            'maxCachedPages' => max(10, (int) config('anchor.max_cached_pages', 100)),
-            'maxCachedAssets' => max(10, (int) config('anchor.max_cached_assets', 150)),
+            'maxCachedPages' => max(10, (int) config('mooring.max_cached_pages', 100)),
+            'maxCachedAssets' => max(10, (int) config('mooring.max_cached_assets', 150)),
         ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 
-        $body = "self.__ANCHOR_SW_CONFIG__ = {$swConfig};\n".$script;
+        $body = "self.__MOORING_SW_CONFIG__ = {$swConfig};\n".$script;
 
         return new Response($body, 200, [
             'Content-Type' => 'application/javascript; charset=utf-8',
@@ -59,7 +59,7 @@ class AnchorController extends Controller
 
     public function offline(): Response
     {
-        return new Response(view('anchor::offline')->render(), 200, [
+        return new Response(view('mooring::offline')->render(), 200, [
             'Content-Type' => 'text/html; charset=utf-8',
             'Cache-Control' => 'public, max-age=3600',
         ]);

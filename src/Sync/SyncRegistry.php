@@ -1,6 +1,6 @@
 <?php
 
-namespace Hamzi\Anchor\Sync;
+namespace Hamzi\Mooring\Sync;
 
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
@@ -31,8 +31,8 @@ class SyncRegistry
 
         /** @var Model $instance */
         $instance = new $modelClass;
-        $table = method_exists($instance, 'anchorSyncTable')
-            ? $instance->anchorSyncTable()
+        $table = method_exists($instance, 'mooringSyncTable')
+            ? $instance->mooringSyncTable()
             : $instance->getTable();
 
         $this->models[$table] = $modelClass;

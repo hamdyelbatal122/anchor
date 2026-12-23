@@ -8,11 +8,11 @@ return new class extends Migration
 {
     public function up(): void
     {
-        if (Schema::hasTable('anchor_changes')) {
+        if (Schema::hasTable('mooring_changes')) {
             return;
         }
 
-        Schema::create('anchor_changes', function (Blueprint $table): void {
+        Schema::create('mooring_changes', function (Blueprint $table): void {
             $table->bigIncrements('seq');
             $table->string('table_name', 120)->index();
             $table->string('record_id', 64)->index();
@@ -29,6 +29,6 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::dropIfExists('anchor_changes');
+        Schema::dropIfExists('mooring_changes');
     }
 };

@@ -2,11 +2,11 @@
 
 return [
 
-    'enabled' => env('ANCHOR_ENABLED', true),
+    'enabled' => env('MOORING_ENABLED', true),
 
-    'prefix' => '_anchor',
+    'prefix' => '_mooring',
 
-    'cache_version' => env('ANCHOR_CACHE_VERSION', 'v1'),
+    'cache_version' => env('MOORING_CACHE_VERSION', 'v1'),
 
     'max_cached_pages' => 100,
 
@@ -19,7 +19,7 @@ return [
     ],
 
     'exclude' => [
-        '_anchor/*',
+        '_mooring/*',
         '_debugbar/*',
         'horizon/*',
         'telescope/*',
@@ -32,8 +32,8 @@ return [
     'idempotency' => [
         'enabled' => true,
         'ttl' => 86400,
-        'cache_store' => env('ANCHOR_CACHE_STORE', null),
-        'header' => 'X-Anchor-Idempotency-Key',
+        'cache_store' => env('MOORING_CACHE_STORE', null),
+        'header' => 'X-Mooring-Idempotency-Key',
     ],
 
     'sync' => [
