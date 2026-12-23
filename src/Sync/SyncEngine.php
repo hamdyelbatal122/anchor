@@ -143,6 +143,14 @@ class SyncEngine
 
             if ($mutation->isDelete()) {
                 $existing = $this->scopedQuery($modelClass, $user)->where($keyName, $mutation->recordId)->first();
+                if (! $existing && $modelClass::query()->where($keyName, $mutation->recordId)->exists()) {
+                    $rejected[] = [
+                        'id' => $mutation->id,
+                        'error' => 'Unauthorized to delete this record.',
+                    ];
+
+                    continue;
+                }
                 if ($existing) {
                     $existing->delete();
                 }
@@ -162,6 +170,14 @@ class SyncEngine
             unset($filteredData[$keyName]);
 
             $existing = $this->scopedQuery($modelClass, $user)->where($keyName, $mutation->recordId)->first();
+            if (! $existing && $modelClass::query()->where($keyName, $mutation->recordId)->exists()) {
+                $rejected[] = [
+                    'id' => $mutation->id,
+                    'error' => 'Unauthorized to modify this record.',
+                ];
+
+                continue;
+            }
             $serverTimestamps = $this->latestFieldTimestamps($mutation->table, $mutation->recordId);
 
             $resolved = $this->conflictResolver->resolve(

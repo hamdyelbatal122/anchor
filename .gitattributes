@@ -4,6 +4,7 @@ resources/js/*.js linguist-detectable=true
 /.github export-ignore
 /tests export-ignore
 /workbench export-ignore
+/playground export-ignore
 /phpunit.xml.dist export-ignore
 /testbench.yaml export-ignore
 /.gitignore export-ignore
