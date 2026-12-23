@@ -46,6 +46,8 @@
     let onlineState = navigator.onLine;
     let listeners = {};
     let ui = null;
+    let lastQueuedFingerprint = null;
+    let lastQueuedAt = 0;
 
     const ULID_CHARS = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 
@@ -614,20 +616,45 @@
         return item.body;
     }
 
+    function computeFingerprint(method, normalizedUrl, serialized) {
+        let bodyKey = '';
+        if (serialized.bodyType === 'formdata' && Array.isArray(serialized.body)) {
+            bodyKey = serialized.body
+                .map((e) => (e.isFile ? `${e.name}:file:${e.fileName}` : `${e.name}=${e.value}`))
+                .join('&');
+        } else if (typeof serialized.body === 'string') {
+            bodyKey = serialized.body;
+        }
+        return `${method}|${normalizedUrl}|${serialized.bodyType}|${bodyKey}`;
+    }
+
     async function enqueueRequest({ url, method, headers, body, label }) {
         const serialized = await serializeBody(body);
         const normalizedUrl = new URL(url, window.location.origin).href;
         const pathLabel = new URL(normalizedUrl).pathname;
+        const upperMethod = method.toUpperCase();
+
+        const fp = computeFingerprint(upperMethod, normalizedUrl, serialized);
+        const now = Date.now();
+        if (fp === lastQueuedFingerprint && now - lastQueuedAt < 1000) {
+            const existing = await dbGetAll();
+            const latest = existing[existing.length - 1];
+            if (latest) {
+                return latest;
+            }
+        }
+        lastQueuedFingerprint = fp;
+        lastQueuedAt = now;
 
         const item = {
             id: generateId(),
             url: normalizedUrl,
-            method: method.toUpperCase(),
+            method: upperMethod,
             headers: serializeHeaders(headers),
             bodyType: serialized.bodyType,
             body: serialized.body,
-            label: label || `${method.toUpperCase()} ${pathLabel}`,
-            createdAt: Date.now(),
+            label: label || `${upperMethod} ${pathLabel}`,
+            createdAt: now,
             retries: 0,
             status: 'pending',
             lastError: null,
@@ -920,6 +947,8 @@
         document.addEventListener(
             'submit',
             async (event) => {
+                if (event.defaultPrevented) return;
+
                 const form = event.target;
                 if (!(form instanceof HTMLFormElement)) return;
                 if (form.hasAttribute('data-mooring-ignore')) return;
@@ -955,7 +984,7 @@
 
                 form.dispatchEvent(new CustomEvent('mooring:form-queued', { bubbles: true }));
             },
-            true
+            false
         );
     }
 
