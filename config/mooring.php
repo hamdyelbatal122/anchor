@@ -47,6 +47,8 @@ return [
 
     'sync_middleware' => ['web', 'auth'],
 
+    'conflict_resolver' => \Hamzi\Mooring\Sync\Resolvers\FieldLastWriteWinsResolver::class,
+
     'models' => [
         // App\Models\Customer::class,
     ],

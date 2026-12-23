@@ -3,15 +3,14 @@
 namespace Hamzi\Mooring\Http\Middleware;
 
 use Closure;
-use Illuminate\Contracts\Cache\Lock;
-use Illuminate\Contracts\Cache\LockProvider;
-use Illuminate\Contracts\Cache\Repository as CacheRepository;
+use Hamzi\Mooring\Contracts\IdempotencyStore;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
 use Symfony\Component\HttpFoundation\Response;
 
 class HandleOfflineIdempotency
 {
+    public function __construct(protected IdempotencyStore $store) {}
+
     public function handle(Request $request, Closure $next): Response
     {
         if (! config('mooring.enabled', true) || ! config('mooring.idempotency.enabled', true)) {
@@ -31,15 +30,15 @@ class HandleOfflineIdempotency
 
         $cacheKey = $this->buildCacheKey($request, $key);
 
-        $cached = $this->safeCacheGet($cacheKey);
+        $cached = $this->store->get($cacheKey);
         if (is_array($cached)) {
             return $this->rebuildCachedResponse($cached);
         }
 
-        $lock = $this->acquireLock($cacheKey.':lock');
+        $lock = $this->store->acquireLock($cacheKey.':lock');
 
         try {
-            $cached = $this->safeCacheGet($cacheKey);
+            $cached = $this->store->get($cacheKey);
             if (is_array($cached)) {
                 return $this->rebuildCachedResponse($cached);
             }
@@ -50,7 +49,7 @@ class HandleOfflineIdempotency
             if ($response->getStatusCode() < 500) {
                 $ttl = max(60, (int) config('mooring.idempotency.ttl', 86400));
 
-                $this->safeCachePut($cacheKey, [
+                $this->store->put($cacheKey, [
                     'status' => $response->getStatusCode(),
                     'content' => $response->getContent(),
                     'content_type' => $response->headers->get('Content-Type', 'application/json'),
@@ -69,57 +68,6 @@ class HandleOfflineIdempotency
         }
     }
 
-    protected function acquireLock(string $lockKey): ?Lock
-    {
-        try {
-            $store = $this->cacheStore()->getStore();
-            if ($store instanceof LockProvider) {
-                $lock = $store->lock($lockKey, 15);
-                if ($lock->block(5)) {
-                    return $lock;
-                }
-            }
-        } catch (\Throwable) {
-            try {
-                $fileStore = Cache::store('file')->getStore();
-                if ($fileStore instanceof LockProvider) {
-                    $lock = $fileStore->lock($lockKey, 15);
-                    if ($lock->block(5)) {
-                        return $lock;
-                    }
-                }
-            } catch (\Throwable) {
-            }
-        }
-
-        return null;
-    }
-
-    protected function safeCacheGet(string $key): mixed
-    {
-        try {
-            return $this->cacheStore()->get($key);
-        } catch (\Throwable) {
-            try {
-                return Cache::store('file')->get($key);
-            } catch (\Throwable) {
-                return null;
-            }
-        }
-    }
-
-    protected function safeCachePut(string $key, mixed $value, int $ttl): void
-    {
-        try {
-            $this->cacheStore()->put($key, $value, $ttl);
-        } catch (\Throwable) {
-            try {
-                Cache::store('file')->put($key, $value, $ttl);
-            } catch (\Throwable) {
-            }
-        }
-    }
-
     protected function buildCacheKey(Request $request, string $idempotencyKey): string
     {
         $actor = $request->user()?->getAuthIdentifier();
@@ -133,13 +81,6 @@ class HandleOfflineIdempotency
             $request->path(),
             $idempotencyKey,
         ]));
-    }
-
-    protected function cacheStore(): CacheRepository
-    {
-        $store = config('mooring.idempotency.cache_store');
-
-        return $store ? Cache::store($store) : Cache::store();
     }
 
     /**

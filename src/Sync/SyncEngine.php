@@ -2,6 +2,9 @@
 
 namespace Hamzi\Mooring\Sync;
 
+use Hamzi\Mooring\Contracts\ConflictResolver;
+use Hamzi\Mooring\Data\SyncMutation;
+use Hamzi\Mooring\Sync\Resolvers\FieldLastWriteWinsResolver;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -11,7 +14,14 @@ use Illuminate\Support\Facades\Validator;
 
 class SyncEngine
 {
-    public function __construct(protected SyncRegistry $registry) {}
+    protected ConflictResolver $conflictResolver;
+
+    public function __construct(
+        protected SyncRegistry $registry,
+        ?ConflictResolver $conflictResolver = null
+    ) {
+        $this->conflictResolver = $conflictResolver ?? new FieldLastWriteWinsResolver;
+    }
 
     /**
      * @param  array<int, string>|null  $requestedTables
@@ -103,27 +113,24 @@ class SyncEngine
         $applied = [];
         $rejected = [];
 
-        foreach ($mutations as $mutation) {
-            $mutationId = (string) ($mutation['id'] ?? '');
-            $table = (string) ($mutation['table'] ?? '');
-            $recordId = (string) ($mutation['record_id'] ?? '');
-            $operation = (string) ($mutation['operation'] ?? 'upsert');
-            $incomingPayload = is_array($mutation['payload'] ?? null) ? $mutation['payload'] : [];
-            $incomingTimestamps = is_array($mutation['field_timestamps'] ?? null) ? $mutation['field_timestamps'] : [];
+        foreach ($mutations as $rawMutation) {
+            $mutation = $rawMutation instanceof SyncMutation
+                ? $rawMutation
+                : SyncMutation::fromArray(is_array($rawMutation) ? $rawMutation : []);
 
-            $modelClass = $this->registry->resolve($table);
+            $modelClass = $this->registry->resolve($mutation->table);
             if ($modelClass === null) {
                 $rejected[] = [
-                    'id' => $mutationId,
-                    'error' => "Table [{$table}] is not registered for Mooring sync.",
+                    'id' => $mutation->id,
+                    'error' => "Table [{$mutation->table}] is not registered for Mooring sync.",
                 ];
 
                 continue;
             }
 
-            if ($recordId === '') {
+            if ($mutation->recordId === '') {
                 $rejected[] = [
-                    'id' => $mutationId,
+                    'id' => $mutation->id,
                     'error' => 'Missing record_id.',
                 ];
 
@@ -134,12 +141,12 @@ class SyncEngine
             $prototype = new $modelClass;
             $keyName = $prototype->getKeyName();
 
-            if ($operation === 'delete') {
-                $existing = $this->scopedQuery($modelClass, $user)->where($keyName, $recordId)->first();
+            if ($mutation->isDelete()) {
+                $existing = $this->scopedQuery($modelClass, $user)->where($keyName, $mutation->recordId)->first();
                 if ($existing) {
                     $existing->delete();
                 }
-                $applied[] = $mutationId;
+                $applied[] = $mutation->id;
 
                 continue;
             }
@@ -149,27 +156,21 @@ class SyncEngine
                 : $prototype->getFillable();
 
             $filteredData = $allowedColumns === []
-                ? $incomingPayload
-                : array_intersect_key($incomingPayload, array_flip($allowedColumns));
+                ? $mutation->payload
+                : array_intersect_key($mutation->payload, array_flip($allowedColumns));
 
             unset($filteredData[$keyName]);
 
-            $existing = $this->scopedQuery($modelClass, $user)->where($keyName, $recordId)->first();
-            $serverTimestamps = $this->latestFieldTimestamps($table, $recordId);
+            $existing = $this->scopedQuery($modelClass, $user)->where($keyName, $mutation->recordId)->first();
+            $serverTimestamps = $this->latestFieldTimestamps($mutation->table, $mutation->recordId);
 
-            $mergedData = [];
-            $mergedTimestamps = $serverTimestamps;
-            $nowMs = (int) floor(microtime(true) * 1000);
-
-            foreach ($filteredData as $column => $value) {
-                $incomingTs = (int) ($incomingTimestamps[$column] ?? $nowMs);
-                $serverTs = (int) ($serverTimestamps[$column] ?? 0);
-
-                if ($incomingTs >= $serverTs) {
-                    $mergedData[$column] = $value;
-                    $mergedTimestamps[$column] = $incomingTs;
-                }
-            }
+            $resolved = $this->conflictResolver->resolve(
+                $filteredData,
+                $mutation->fieldTimestamps,
+                $serverTimestamps
+            );
+            $mergedData = $resolved['data'];
+            $mergedTimestamps = $resolved['timestamps'];
 
             $rules = method_exists($prototype, 'mooringSyncRules') ? $prototype->mooringSyncRules() : [];
             if ($rules !== []) {
@@ -180,7 +181,7 @@ class SyncEngine
                 $validator = Validator::make($candidateData, $rules);
                 if ($validator->fails()) {
                     $rejected[] = [
-                        'id' => $mutationId,
+                        'id' => $mutation->id,
                         'error' => $validator->errors()->first(),
                         'errors' => $validator->errors()->toArray(),
                     ];
@@ -189,10 +190,10 @@ class SyncEngine
                 }
             }
 
-            $saved = $this->persistMergedRecord($modelClass, $existing, $recordId, $mergedData);
-            $this->writeChangeLog($table, (string) $saved->getKey(), 'upsert', $this->extractPayload($saved), $mergedTimestamps, $user);
+            $saved = $this->persistMergedRecord($modelClass, $existing, $mutation->recordId, $mergedData);
+            $this->writeChangeLog($mutation->table, (string) $saved->getKey(), 'upsert', $this->extractPayload($saved), $mergedTimestamps, $user);
 
-            $applied[] = $mutationId;
+            $applied[] = $mutation->id;
         }
 
         $nextCursor = Schema::hasTable('mooring_changes')

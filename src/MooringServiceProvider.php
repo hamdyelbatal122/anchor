@@ -3,10 +3,14 @@
 namespace Hamzi\Mooring;
 
 use Hamzi\Mooring\Console\InstallCommand;
+use Hamzi\Mooring\Contracts\ConflictResolver;
+use Hamzi\Mooring\Contracts\IdempotencyStore;
 use Hamzi\Mooring\Http\Controllers\MooringController;
 use Hamzi\Mooring\Http\Controllers\SyncController;
 use Hamzi\Mooring\Http\Middleware\HandleOfflineIdempotency;
 use Hamzi\Mooring\Http\Middleware\InjectMooringScript;
+use Hamzi\Mooring\Support\CacheIdempotencyStore;
+use Hamzi\Mooring\Sync\Resolvers\FieldLastWriteWinsResolver;
 use Hamzi\Mooring\Sync\SyncEngine;
 use Hamzi\Mooring\Sync\SyncRegistry;
 use Illuminate\Contracts\Http\Kernel;
@@ -23,12 +27,34 @@ class MooringServiceProvider extends ServiceProvider
             'mooring'
         );
 
+        $this->app->singleton(IdempotencyStore::class, function (): IdempotencyStore {
+            $store = config('mooring.idempotency.cache_store');
+
+            return new CacheIdempotencyStore(is_string($store) && $store !== '' ? $store : null);
+        });
+
+        $this->app->singleton(ConflictResolver::class, function ($app): ConflictResolver {
+            $resolver = config('mooring.conflict_resolver', FieldLastWriteWinsResolver::class);
+
+            return $app->make(is_string($resolver) ? $resolver : FieldLastWriteWinsResolver::class);
+        });
+
         $this->app->singleton(SyncRegistry::class, function (): SyncRegistry {
             return new SyncRegistry((array) config('mooring.models', []));
         });
 
         $this->app->singleton(SyncEngine::class, function ($app): SyncEngine {
-            return new SyncEngine($app->make(SyncRegistry::class));
+            return new SyncEngine(
+                $app->make(SyncRegistry::class),
+                $app->make(ConflictResolver::class)
+            );
+        });
+
+        $this->app->singleton(MooringManager::class, function ($app): MooringManager {
+            return new MooringManager(
+                $app->make(SyncRegistry::class),
+                $app->make(SyncEngine::class)
+            );
         });
     }
 

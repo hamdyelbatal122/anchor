@@ -49,7 +49,10 @@
         "laravel": {
             "providers": [
                 "Hamzi\\Mooring\\MooringServiceProvider"
-            ]
+            ],
+            "aliases": {
+                "Mooring": "Hamzi\\Mooring\\Facades\\Mooring"
+            }
         }
     },
     "scripts": {
